@@ -135,6 +135,7 @@ has files => (
 			open( my $fh, '<', $self->filelist ) or die "Unable to open " . $self->filelist . ": $!";
 			while ( my $file = <$fh> ) {
 				chomp($file);
+				next unless $file =~ /\S/;
 				push @files, $file;
 			}
 			close( $fh ) or die "Unable to close " . $self->filelist . ": $!";
@@ -174,7 +175,7 @@ sub walkdir {
 	my %args = @_;
 	my $root = $args{'dir'};
 
-	for ( $root->children ) {
+	for ( sort { $a->basename cmp $b->basename } $root->children ) {
 		my $path = $_;
 		my $rel  = defined $args{'rel'} ? $args{'rel'} . "/" . $path->basename : $path->basename;
 		if ( $path->is_dir ) {
@@ -348,6 +349,8 @@ sub _init {
 	$self->logger->debug( "Starting SHOTGUN" );
 	
 	# TODO: Checking if there is any [^|/].{1,2}[$|/] in the files
+
+	die "no files given" if ! $self->num_files;
 
 	die "No targets defined" if ! scalar @{ $self->targets };
 

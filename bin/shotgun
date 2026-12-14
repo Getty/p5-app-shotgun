@@ -2,7 +2,7 @@
 # PODNAME: shotgun
 # ABSTRACT: mass upload of files via SCP/FTP/...
 
-our $VERSION = '0.002';
+our $VERSION = '0.100';
 
 binmode STDOUT, ":utf8";
 

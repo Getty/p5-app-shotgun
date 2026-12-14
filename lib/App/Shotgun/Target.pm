@@ -1,6 +1,6 @@
 package App::Shotgun::Target;
 
-our $VERSION = '0.002';
+our $VERSION = '0.100';
 
 use strict;
 use warnings;

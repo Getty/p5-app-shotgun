@@ -4,10 +4,17 @@
 
 our $VERSION = '0.100';
 
+use strict;
+use warnings;
+
 binmode STDOUT, ":utf8";
 
 use App::Shotgun;
-App::Shotgun->new_with_options->shot;
+
+my $shotgun = App::Shotgun->new_with_options;
+$shotgun->shot;
+
+exit( $shotgun->success ? 0 : 1 );
 
 __END__
 

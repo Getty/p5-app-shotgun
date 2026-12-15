@@ -1,0 +1,13 @@
+---
+class: standard
+created: 2026-12-15T01:28:20Z
+id: 20
+priority: low
+status: backlog
+tags:
+- hardening
+title: Keep transfers inside the source directory and harden the file list
+updated: 2026-12-15T01:28:20Z
+---
+
+Found in the release pass for 0.100, not built there. File names with .. or an absolute path leave the source directory (FTP and SFTP targets resolve them with absolute($source)); --filerecursive follows symlinked directories, so a loop never ends; CRLF lines in a --filelist keep the carriage return; the FTP target has no timeout while SFTP has 120 s; --files and --logger show up as CLI options although --logger cannot be used there. Decide per point: enforce or document, then build with a red test each.

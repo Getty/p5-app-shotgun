@@ -77,7 +77,9 @@ shotgun --source /path/to/site --file first_file.txt --file second_file.txt \
 
 Targets are written `type:key=value:key=value...`; a colon cannot be part of a
 value. Further options: `--source`, `--filerecursive`, `--parallel` and
-`--transferlog` (one line per successful transfer).
+`--transferlog` (one line per successful transfer). `shotgun` exits with 0 when
+every file reached every target and with a code above 0 when the run failed;
+the first error is printed. A recursive file list is read in name order.
 
 ### Target attributes
 
@@ -95,6 +97,15 @@ A new transport composes the `App::Shotgun::Target` role.
 
 `ex/sync.pl` uploads a few files to several FTP and SFTP targets, with the
 login taken from `~/.netrc`.
+
+## Modules
+
+- `App::Shotgun` - the class: file list, target list, the upload loop
+- `App::Shotgun::Target` - the role every transport composes
+- `App::Shotgun::Target::FTP`, `App::Shotgun::Target::SFTP` - the transports
+- `shotgun` - the command line
+
+Each carries its full documentation as POD.
 
 ## Development
 

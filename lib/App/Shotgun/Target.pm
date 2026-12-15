@@ -5,10 +5,17 @@ our $VERSION = '0.100';
 use strict;
 use warnings;
 
-# ABSTRACT: Base class for all App::Shotgun targets
+# ABSTRACT: Role for all App::Shotgun targets
 
 use Moose::Role;
 use MooseX::Types::Path::Class;
+
+=attr shotgun
+
+The L<App::Shotgun> object this target belongs to. Required, and held weakly: the target reports to it through
+C<error>, C<ready> and C<xferdone> and reads the file being transferred from it.
+
+=cut
 
 has shotgun => (
 	isa => 'App::Shotgun',
@@ -92,6 +99,14 @@ has path => (
 	default => sub { Path::Class::Dir->new( '/' ) },
 );
 
+=attr state
+
+The state the target is in, one of C<init> ( still connecting and authenticating ), C<ready> ( waiting for the next
+file ), C<testdir> ( testing whether the directory of the file exists ), C<dir> ( creating the directory of the file )
+and C<xfer> ( transferring the file ). Set by the transport, not by the caller.
+
+=cut
+
 # the state this target is in
 {
 	use Moose::Util::TypeConstraints;
@@ -169,10 +184,39 @@ sub _build_filedirs {
 
 =pod
 
-=for Pod::Coverage add_known_dir
+=for Pod::Coverage add_known_dir known_dir
+
+=head1 SYNOPSIS
+
+	package App::Shotgun::Target::Foo;
+
+	use MooseX::POE::SweetArgs;
+
+	with 'App::Shotgun::Target';
+
+	# tell the sync loop when the connection is up
+	sub START { ... $_[0]->ready( $_[0] ) }
+
+	# upload $self->file, then report back
+	event transfer => sub { ... $_[0]->xferdone( $_[0] ) };
+
+	# end the run on the first failure
+	event put_error => sub { $_[0]->error( 'went wrong' ) };
+
+	# the sync loop asks for the disconnect
+	event shutdown => sub { ... };
 
 =head1 DESCRIPTION
 
-The master target class, used in subclasses. Provides some convenience functions and common attributes.
+The role every transport composes: L<App::Shotgun::Target::FTP> and L<App::Shotgun::Target::SFTP> do. It provides the
+common attributes ( L</hostname>, L</path>, L</name>, L</state> ), the cache of the directories known to exist on the
+server and the hand-over to the L<App::Shotgun> sync loop: C<ready> once connected, C<xferdone> after each file,
+C<error> to end the run. A transport answers the events C<transfer> and C<shutdown>.
+
+A new transport composes this role and is added to the list of known target types in L<App::Shotgun>.
+
+=head1 SEE ALSO
+
+L<App::Shotgun>, L<App::Shotgun::Target::FTP>, L<App::Shotgun::Target::SFTP>
 
 =cut

@@ -5,7 +5,7 @@ our $VERSION = '0.100';
 use strict;
 use warnings;
 
-# ABSTRACT: mass upload of files via SCP/FTP/...
+# ABSTRACT: mass upload of files via FTP and SFTP
 
 use Moose;
 use MooseX::Types::Path::Class;
@@ -36,6 +36,15 @@ has logger => (
 		warn  => 'warn',
 	},
 );
+
+=attr logger
+
+A L<Log::Dispatch> object that everything is logged to, including the errors of a failed run. The targets log through
+this object too.
+
+The default is: a logger printing every message to the screen.
+
+=cut
 
 =attr transferlog
 
@@ -154,7 +163,7 @@ has files => (
 
 =attr files
 
-Internal ArrayRef containing the files to upload. Built from either L</filelist> or L</file>.
+ArrayRef of the files to upload, relative to L</source>. Built from either L</filelist> or L</file> unless given.
 When L</filerecursive> is set, the list is instead built by scanning the L</source> directory recursively.
 
 =cut
@@ -167,11 +176,11 @@ sub _recursive_filelist {
 	# We walk the source directory and produce paths relative to the source,
 	# matching the relative file list from filelist/file.
 	my @files;
-	walkdir( dir => $source, rel => undef, files => \@files );
+	_walkdir( dir => $source, rel => undef, files => \@files );
 	return \@files;
 }
 
-sub walkdir {
+sub _walkdir {
 	my %args = @_;
 	my $root = $args{'dir'};
 
@@ -179,7 +188,7 @@ sub walkdir {
 		my $path = $_;
 		my $rel  = defined $args{'rel'} ? $args{'rel'} . "/" . $path->basename : $path->basename;
 		if ( $path->is_dir ) {
-			walkdir( dir => $path, rel => $rel, files => $args{'files'} );
+			_walkdir( dir => $path, rel => $rel, files => $args{'files'} );
 		} else {
 			push @{ $args{'files'} }, $rel;
 		}
@@ -218,7 +227,8 @@ has targets => (
 
 =attr targets
 
-Internal ArrayRef of parsed target configurations. Built from L</target>.
+ArrayRef of target configurations, one HashRef each: the C<type> (C<FTP> or C<SFTP>) and the attributes of that
+transport. Built from L</target> unless given.
 
 =cut
 
@@ -310,9 +320,11 @@ Error message if the upload failed. Only set when L</success> is false.
 
 =method shot
 
-The main entry point of this module.
+The main entry point of this module. Connects to all targets, uploads the files and runs the POE kernel until the run
+is over.
 
-Returns nothing.
+Returns nothing. Check L</success> and L</error> afterwards: the first error stops the run, all targets are shut down.
+A run without files or without targets dies before anything is connected.
 
 =cut
 
@@ -540,54 +552,48 @@ __PACKAGE__->meta->make_immutable;
 
 	use App::Shotgun;
 
+	# the targets as strings, like on the command line
 	my $shotgun = App::Shotgun->new(
-		source => '../relative/path',
-		files => [
-			# NEVER NEVER EVER EVER use relative paths here!
-			# They should be in the source path
+		source => '/path/to/site',
+		file   => [
+			# relative to source
 			'robots.txt',
 			'dir/dir/dir/file.txt',
-			'category/index.html',
 			'index.html',
 		],
-		targets => [
-			{
-				type => 'FTP',
-				name => 'Target 1', # optional
-				path => 'htdocs/', # optional
-				hostname => 'my.local',
-				username => 'notfor',
-				password => 'you321',
-			},
-			{
-				type => 'SFTP',
-				name => 'Target 2', # optional
-				path => '/tmp/testenv', # optional
-				hostname => 'myother.local',
-				username => 'notfor',
+		target => [
+			'FTP:hostname=ftp.example.com:username=user:password=secret:path=htdocs',
+			'SFTP:hostname=sftp.example.com:username=user:path=/srv/www',
+		],
+	);
 
-				# prepared key authentifications are just working
-				# probably more options for configuring ssh, like alternative private key
+	# or the targets as hashes, which allows a name and a list for ssh_options
+	my $other_shotgun = App::Shotgun->new(
+		source   => '/path/to/site',
+		filelist => 'filelist.txt',
+		targets  => [
+			{
+				type     => 'SFTP',
+				name     => 'Target 1', # optional
+				path     => '/tmp/testenv', # optional
+				hostname => 'sftp.example.com',
+				username => 'user',
+				# prepared ssh key authentication just works
 			},
 		],
 	);
 
 	# Order of upload:
-	# Target 1: robots.txt
-	# Target 2: robots.txt
-	# Target 1: dir/dir/dir/file.txt
-	# Target 2: dir/dir/dir/file.txt
+	# FTP target:  robots.txt
+	# SFTP target: robots.txt
+	# FTP target:  dir/dir/dir/file.txt
+	# SFTP target: dir/dir/dir/file.txt
 	# ...
 
 	$shotgun->shot;
 
-	print "Success: ".($shotgun->success ? 'YES' : 'NO')."\n";
-	print "Error: ".$shotgun->error if (!$shotgun->success);
-
-	my $other_shotgun = App::Shotgun->new(
-		source => '/absolute/path',
-		filelist => 'filelist.txt',
-	);
+	print "Success: ".( $shotgun->success ? 'YES' : 'NO' )."\n";
+	print "Error: ".$shotgun->error unless $shotgun->success;
 
 =head1 DESCRIPTION
 
@@ -596,8 +602,17 @@ It uploads file after file, to target after target, that means, first file will 
 successful done, the next file will be uploaded. This module doesn't do any "smart" things like compare filesize/modification time/etc and
 just uploads the files. Hence the name "shotgun" which is appropriate.
 
-For first the module is made to try again very often but will not continue on fail and close with an exit code above 0.
+A failed run stops at the first error, shuts all targets down and leaves L</success> false and L</error> set.
 
 Please look at the appropriate C<App::Shotgun::Target::*> classes for their attributes and how to use them.
+
+The targets are L<App::Shotgun::Target::FTP> and L<App::Shotgun::Target::SFTP>. A target without a C<username> takes its
+login from F<~/.netrc>. The files in the list are relative to L</source>; they must stay inside it.
+
+The command line front end is L<shotgun>.
+
+=head1 SEE ALSO
+
+L<shotgun>, L<App::Shotgun::Target>, L<App::Shotgun::Target::FTP>, L<App::Shotgun::Target::SFTP>
 
 =cut

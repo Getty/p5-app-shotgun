@@ -356,8 +356,24 @@ __PACKAGE__->meta->make_immutable;
 
 =for Pod::Coverage ftp process_put send_chunk START
 
+=head1 SYNOPSIS
+
+	# on the command line
+	shotgun --file index.html \
+		--target FTP:hostname=ftp.example.com:username=user:password=secret:path=/htdocs
+
+	# in Perl, as a target of App::Shotgun
+	target => [ 'FTP:hostname=ftp.example.com:port=21:usetls:username=user:password=secret' ],
+
 =head1 DESCRIPTION
 
-Implements the FTP target.
+Implements the FTP target on top of L<POE::Component::Client::SimpleFTP>. Missing directories are created one level at a
+time, a directory known to exist is not asked for again. A file that cannot be read completely is an error.
+
+The login comes from the target, or from F<~/.netrc> when it has no C<username>. The password is never logged.
+
+=head1 SEE ALSO
+
+L<App::Shotgun>, L<App::Shotgun::Target>, L<App::Shotgun::Target::SFTP>
 
 =cut

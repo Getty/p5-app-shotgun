@@ -400,12 +400,30 @@ __PACKAGE__->meta->make_immutable;
 
 =for Pod::Coverage process_put START
 
+=head1 SYNOPSIS
+
+	# on the command line, with ssh key authentication
+	shotgun --file index.html \
+		--target SFTP:hostname=sftp.example.com:username=user:path=/srv/www
+
+	# in Perl, as a target of App::Shotgun, with an own known_hosts file
+	target => [ 'SFTP:hostname=sftp.example.com:username=user:ssh_options=UserKnownHostsFile=/path/to/known_hosts' ],
+
 =head1 DESCRIPTION
 
-Implements the SFTP ( FTP via SSH ) target.
+Implements the SFTP ( FTP via SSH ) target: L<Net::SFTP::Foreign> runs in a child process driven by
+L<POE::Component::Generic>. The connection gives up after 120 seconds. Missing directories are created one level at a
+time, a directory known to exist is not asked for again.
+
+The host key is checked strictly, see L</ssh_options>. The password, when one is given, is handed to ssh through
+L<Expect> and is never logged.
 
 Note: It is recommended to have ssh certificates set up for passwordless authentication. If you supply a password, L<Net::SFTP::Foreign>
 will attempt to use L<Expect> to do the interaction, but you must have L<Expect> installed. Otherwise the connection will hang at the
 password prompt and nothing will work!
+
+=head1 SEE ALSO
+
+L<App::Shotgun>, L<App::Shotgun::Target>, L<App::Shotgun::Target::FTP>
 
 =cut

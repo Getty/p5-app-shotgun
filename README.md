@@ -18,6 +18,13 @@ Two transports exist: `FTP` and `SFTP`. A target without a `username` takes its
 login from `~/.netrc`. SFTP runs with `StrictHostKeyChecking=yes` unless
 `ssh_options` say otherwise.
 
+## Platforms
+
+App::Shotgun runs on Unix-like systems (Linux, the BSDs, macOS and Cygwin).
+Native Windows is not supported: `Expect`, which the SFTP transport depends on,
+needs `IO::Tty`, and that does not build there. `Makefile.PL` says "OS
+unsupported" and exits there, so CPAN testers grade it NA.
+
 ## Installation
 
 ```bash

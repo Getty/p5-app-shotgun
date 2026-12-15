@@ -1,0 +1,20 @@
+---
+claimed_at: 2026-12-15T04:08:40Z
+claimed_by: win
+class: standard
+completed: 2026-12-15T08:53:42Z
+created: 2026-12-15T04:05:48Z
+id: 21
+priority: high
+started: 2026-12-15T04:06:34Z
+status: done
+tags:
+- windows
+- release
+title: 'Windows offiziell nicht unterstützt: OS unsupported im Makefile.PL'
+updated: 2026-12-15T08:53:42Z
+---
+
+Windows smoke (machoke): DEPFAIL, because Expect needs IO::Tty and IO::Tty does not build on MSWin32 ("OS unsupported, try cygwin"). Decision (Getty): Shotgun declares native Windows unsupported. Pattern as in p5-net-async-mcp-run and langertha-raider: in dist.ini, MakeMaker::Awesome with header `if ($^O eq q{MSWin32}) { print "OS unsupported: ..."; exit 0 }` and no_makemaker in the bundle, so CPAN testers grade NA. Cygwin stays untouched. POD/README name the platform (positively: runs on Unix-like systems). A Changes line under {{$NEXT}}.
+
+2026-12-15 04:08 Commit 775897b auf Branch win. Makefile.PL aus dzil build: MSWin32-Simulation gibt 'OS unsupported' aus, exit 0; Linux schreibt Makefile. dzil test --release gruen (90 Tests), prove -lr t/ gruen (83 Tests). Kein t/-Test: der Guard lebt nur im gebauten Makefile.PL, per Hand verifiziert.

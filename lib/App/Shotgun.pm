@@ -612,8 +612,9 @@ so the list has to come from a trusted source.
 
 The command line front end is L<shotgun>.
 
-App::Shotgun runs on Unix-like systems ( Linux, the BSDs, macOS and Cygwin ). Native Windows is not supported: L<Expect>, which the SFTP transport
-depends on, needs L<IO::Tty>, and that does not build there.
+App::Shotgun runs on Unix-like systems (Linux, the BSDs, macOS and Cygwin).
+Native Windows is not supported: L<Expect>, which the SFTP transport depends
+on, needs L<IO::Tty>, and that does not build there.
 
 =head1 SEE ALSO
 

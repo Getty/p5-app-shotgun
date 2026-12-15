@@ -29,9 +29,9 @@ Revision history for App-Shotgun
       an updated README and an example script with placeholder hosts and
       without credentials
     - POE, whose kernel App::Shotgun runs, is a direct prerequisite
-    - Say "OS unsupported" in Makefile.PL on native Windows, where IO::Tty,
+    - Makefile.PL says "OS unsupported" on native Windows, where IO::Tty,
       needed by Expect, does not build; App::Shotgun runs on Unix-like
-      systems ( Cygwin included )
+      systems, Cygwin included
     - Declare perl 5.26 as the minimum: POE needs IO::Pipely, which needs the
       Symbol of perl 5.26
 

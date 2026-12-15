@@ -29,6 +29,8 @@ Revision history for App-Shotgun
       an updated README and an example script with placeholder hosts and
       without credentials
     - POE, whose kernel App::Shotgun runs, is a direct prerequisite
+    - Declare perl 5.26 as the minimum: POE needs IO::Pipely, which needs the
+      Symbol of perl 5.26
     - Build with the @Author::GETTY plugin bundle, prerequisites in cpanfile,
       a regression test suite and CI
 

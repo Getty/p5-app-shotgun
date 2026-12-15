@@ -1,3 +1,4 @@
+requires 'perl', '5.026';
 requires 'Expect', '1.21';
 requires 'Log::Dispatch', '2.00';
 requires 'Moose', '2.0007';

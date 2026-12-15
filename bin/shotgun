@@ -44,7 +44,9 @@ The first error stops the run: all targets are shut down, the error is printed
 and C<shotgun> exits with an exit code above 0. A run without files or without
 targets stops before anything is connected.
 
-A file list is relative to C<--source> and has to stay inside it. SFTP targets
+File names are resolved relative to C<--source> but not limited to it: C<..>
+and absolute paths leave it, so the file list has to come from a trusted
+source. SFTP targets
 check the host key strictly, see L<App::Shotgun::Target::SFTP>.
 
 =head1 OPTIONS

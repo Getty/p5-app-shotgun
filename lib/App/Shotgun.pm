@@ -607,7 +607,8 @@ A failed run stops at the first error, shuts all targets down and leaves L</succ
 Please look at the appropriate C<App::Shotgun::Target::*> classes for their attributes and how to use them.
 
 The targets are L<App::Shotgun::Target::FTP> and L<App::Shotgun::Target::SFTP>. A target without a C<username> takes its
-login from F<~/.netrc>. The files in the list are relative to L</source>; they must stay inside it.
+login from F<~/.netrc>. The files in the list are resolved relative to L</source> but not limited to it ( C<..> and absolute paths leave it ),
+so the list has to come from a trusted source.
 
 The command line front end is L<shotgun>.
 

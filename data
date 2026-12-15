@@ -1,0 +1,38 @@
+---
+class: standard
+completed: 2026-12-15T01:31:59Z
+created: 2026-12-14T23:42:49Z
+id: 19
+priority: medium
+started: 2026-12-14T23:46:00Z
+status: done
+tags:
+- release
+- standard
+title: 'Release-ready: bring the dist to the current house standard'
+updated: 2026-12-15T01:31:59Z
+---
+
+Goal: the next release can be cut from main as it stands. A thin pass, no new features.
+
+- Check the dist against the current house standard: skills getty-perl-distribution and
+  getty-perl-core, and the POD of the installed [@Author::GETTY] (0.330): dist.ini, cpanfile,
+  Changes, README.md, LICENSE, CI workflow, `$VERSION` in every module and program, `# ABSTRACT`
+  in ASCII. Fix what deviates.
+- cpanfile complete: every module that lib/, bin/ and t/ load is declared in its phase or ships
+  with perl from the declared minimum on. The minimum perl is declared and proven (perlver plus
+  one container run with exactly that perl; the perl before it really fails).
+- Tests run with the requires only: a test that needs a recommends/suggests module checks it at
+  runtime and skips. Offline tests need no network.
+- `prove -lr t/`, `dzil build` and `dzil test --release` (author tests) are green.
+- Every visible change gets a line under `{{$NEXT}}` in Changes; the existing entries stay.
+- Not part of this card: new features, refactors beyond what the standard needs, version bumps,
+  tags, releases.
+
+2026-12-15 01:21 rel-1215 commits: 808a062 version 0.100; 47154c7 exit code of shotgun; a4fe14b file list fixes; 39f4eb0 POD; 31a4089 README; eb48f2c Changes; 0c3aab7 perl 5.026. Min perl: container runs perl:5.26 green (83 tests), 5.24 fails at install (POE -> IO::Pipely needs Symbol 1.08). prove -lr 83 tests ok, dzil build ok, dzil test --release 90 tests ok. Also found: --files and --logger show up as CLI options (logger cannot be given on the CLI); filelist lines with CRLF keep the CR; recursive walk follows symlinked dirs (loop risk); FTP target has no connect/transfer timeout; file entries with .. leave the source dir; CI matrix has no 5.26 job.
+
+ready for review on branch worktree-rel-1215
+
+2026-12-15 01:29 Nacharbeit: d336596 Changes-Zeile gestrichen, 0fb6d86 POD-Wortlaut zu Pfaden. prove 83 ok, dzil test --release 90 ok.
+
+Nacharbeit fertig

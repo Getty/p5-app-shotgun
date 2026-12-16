@@ -1,0 +1,29 @@
+---
+class: standard
+completed: 2026-12-16T17:17:14Z
+created: 2026-12-16T02:04:14Z
+id: 22
+priority: high
+started: 2026-12-16T17:17:14Z
+status: done
+tags:
+- perl-policy
+- json
+- size-S
+title: Tests von JSON::PP auf JSON::MaybeXS umstellen
+updated: 2026-12-16T17:17:14Z
+---
+
+Befund aus perl-developer fleet-perl-policy: t/08-live-transports.t:9 und t/09-sftp-hostkey.t:8 laden JSON::PP direkt. Ziel: dieselbe Testsemantik über JSON::MaybeXS, passende cpanfile-Phase prüfen und nur bei tatsächlichem Bedarf korrigieren. RED sind die zwei reproduzierbaren Policy-Befunde plus bestehende Verhaltenstests; danach Repo-Skills synchronisieren, minimale Änderung, volle Repo-Prüfung inklusive dzil test/build, unabhängiger Review und Commit durch app-shotgun-release-manager. Hub-Koordinator fährt vor Commit den --worktree-Policy-Gate. main nach grünem Commit pushen; kein Tag und kein CPAN-Release.
+
+2026-12-16 17:01 Claimed as k22-json-maybexs. I will reproduce the two direct JSON::PP imports, inspect the affected tests and cpanfile phase, then make the minimal JSON::MaybeXS migration.
+
+2026-12-16 17:02 Reproduced policy finding: direct JSON::PP imports are at t/08-live-transports.t:9 and t/09-sftp-hostkey.t:8. Both only encode/decode forked-process result payloads. cpanfile has no JSON::MaybeXS requirement; it belongs in the existing test phase because only tests will import it.
+
+2026-12-16 17:06 Changed only t/08-live-transports.t, t/09-sftp-hostkey.t, and cpanfile: imports now use JSON::MaybeXS and the dependency is in on test. The post-change targeted search finds no JSON::PP imports. skilletor sync --scope project reports up to date. Verification passed: affected prove run (t/08 skipped without live server; t/09 passed), full prove -lr t/, dzil test, and dzil build. The built META.json places JSON::MaybeXS under test requires.
+
+2026-12-16 17:06 Ready for review: migrated the two direct JSON::PP test imports to JSON::MaybeXS, declared it in the test phase, and verified policy removal plus prove -lr t/, dzil test, and dzil build. Live transport coverage remains skipped without configured server.
+
+2026-12-16 17:12 Independent review passed: no findings. Full diff, cpanfile and both affected tests inspected. The three-file / +3,-2 diff replaces exactly the two direct test imports with JSON::MaybeXS; encode_json/decode_json call sites and test semantics are unchanged. JSON::MaybeXS is correctly test-only in cpanfile; dzil build META.json confirms it under test requires. Reproduced JSON policy search: no direct JSON::PP/JSON::XS/Cpanel::JSON::XS imports, calls or requirements remain. skilletor check --scope project: up to date; project status lists all configured skills/rules installed. Verification passed: git diff --check; prove -lr t/ (11 files, 83 tests); dzil test (13 files, 88 tests); dzil build. Expected skips without SHOTGUN_TEST_FTP/SHOTGUN_TEST_SFTP: t/08 skips all live transport coverage and t/09 skips its four live unknown-host-key checks; dzil test also skips release-candidate-only t/release-changes_has_content.t.
+
+2026-12-16 17:17 Committed as afb0a42: migrated the transport tests to JSON::MaybeXS and declared its test prerequisite. Changes remains unchanged because this is test-only policy maintenance with no user-visible behavior.

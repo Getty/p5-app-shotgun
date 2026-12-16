@@ -5,7 +5,7 @@ use warnings;
 use Test::More;
 use File::Temp qw( tempdir );
 use File::Spec;
-use JSON::PP qw( encode_json decode_json );
+use JSON::MaybeXS qw( encode_json decode_json );
 use POE::Kernel;
 
 use_ok( 'App::Shotgun' );

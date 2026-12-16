@@ -14,5 +14,6 @@ requires 'POE::Component::Client::SimpleFTP', '0.003';
 requires 'POE::Component::Generic', '0.1205';
 
 on test => sub {
+    requires 'JSON::MaybeXS';
     requires 'Test::More';
 };

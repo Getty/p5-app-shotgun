@@ -6,7 +6,7 @@ use Test::More;
 use File::Temp qw( tempdir );
 use File::Spec;
 use File::Path qw( make_path );
-use JSON::PP qw( encode_json decode_json );
+use JSON::MaybeXS qw( encode_json decode_json );
 
 # Walks the target state machine ( init -> ready -> testdir -> dir -> xfer )
 # of the FTP and the SFTP transport against a real server. Skipped without a

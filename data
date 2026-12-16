@@ -1,0 +1,22 @@
+{"action":"edit","agent":"rel-1215","detail":"in-progress","task_id":19,"ts":"2026-12-15T01:29:29Z"}
+{"action":"handoff","agent":"rel-1215","detail":"review","task_id":19,"ts":"2026-12-15T01:29:35Z"}
+{"action":"move","agent":"Torsten Raudssus","detail":"done","task_id":19,"ts":"2026-12-15T01:31:59Z"}
+{"action":"create","agent":"Torsten Raudssus","detail":"backlog","task_id":21,"ts":"2026-12-15T04:05:48Z"}
+{"action":"move","agent":"win","detail":"in-progress","task_id":21,"ts":"2026-12-15T04:06:34Z"}
+{"action":"edit","agent":"win","detail":"in-progress","task_id":21,"ts":"2026-12-15T04:08:34Z"}
+{"action":"move","agent":"win","detail":"review","task_id":21,"ts":"2026-12-15T04:08:40Z"}
+{"action":"move","agent":"win","detail":"done","task_id":21,"ts":"2026-12-15T08:53:42Z"}
+{"action":"create","agent":"Torsten Raudssus","detail":"todo","task_id":22,"ts":"2026-12-16T02:04:14Z"}
+{"action":"move","agent":"p5-app-shotgun","detail":"in-progress","task_id":22,"ts":"2026-12-16T16:57:30Z"}
+{"action":"move","agent":"p5-app-shotgun","detail":"todo","task_id":22,"ts":"2026-12-16T16:58:41Z"}
+{"action":"edit","agent":"Torsten Raudssus","detail":"todo","task_id":22,"ts":"2026-12-16T17:01:09Z"}
+{"action":"move","agent":"k22-json-maybexs","detail":"in-progress","task_id":22,"ts":"2026-12-16T17:01:39Z"}
+{"action":"edit","agent":"k22-json-maybexs","detail":"in-progress","task_id":22,"ts":"2026-12-16T17:01:57Z"}
+{"action":"edit","agent":"k22-json-maybexs","detail":"in-progress","task_id":22,"ts":"2026-12-16T17:02:48Z"}
+{"action":"edit","agent":"k22-json-maybexs","detail":"in-progress","task_id":22,"ts":"2026-12-16T17:06:15Z"}
+{"action":"handoff","agent":"Torsten Raudssus","detail":"review","task_id":22,"ts":"2026-12-16T17:06:31Z"}
+{"action":"move","agent":"k22-json-maybexs","detail":"review","task_id":22,"ts":"2026-12-16T17:08:17Z"}
+{"action":"handoff","agent":"Torsten Raudssus","detail":"review","task_id":22,"ts":"2026-12-16T17:12:06Z"}
+{"action":"move","agent":"k22-json-maybexs","detail":"review","task_id":22,"ts":"2026-12-16T17:16:10Z"}
+{"action":"edit","agent":"Torsten Raudssus","detail":"review","task_id":22,"ts":"2026-12-16T17:17:05Z"}
+{"action":"move","agent":"Torsten Raudssus","detail":"done","task_id":22,"ts":"2026-12-16T17:17:14Z"}

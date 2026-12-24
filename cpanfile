@@ -1,10 +1,11 @@
 requires 'perl', '5.026';
 requires 'Expect', '1.21';
-requires 'Log::Dispatch', '2.00';
-requires 'Moose', '2.0007';
+# the tests use Log::Dispatch::Code, which is 2.36
+requires 'Log::Dispatch', '2.36';
+requires 'Moose', '2.0604';
 requires 'MooseX::Getopt', '0.37';
 requires 'MooseX::LogDispatch', '1.2002';
-requires 'MooseX::POE::SweetArgs', '0.213';
+requires 'MooseX::POE::SweetArgs', '0.215';
 requires 'MooseX::Types::Path::Class', '0.05';
 requires 'Net::Netrc';
 requires 'Net::SFTP::Foreign', '1.64';

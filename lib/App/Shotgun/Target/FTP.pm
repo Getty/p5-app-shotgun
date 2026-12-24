@@ -9,7 +9,7 @@ use warnings;
 
 #sub POE::Component::Client::SimpleFTP::DEBUG () { 1 };
 
-use MooseX::POE::SweetArgs 0.213;
+use MooseX::POE::SweetArgs 0.215;
 use POE::Component::Client::SimpleFTP 0.003;
 
 with qw(

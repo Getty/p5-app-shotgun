@@ -44,22 +44,27 @@ The first error stops the run: all targets are shut down, the error is printed
 and C<shotgun> exits with an exit code above 0. A run without files or without
 targets stops before anything is connected.
 
-File names are resolved relative to C<--source> but not limited to it: C<..>
-and absolute paths leave it, so the file list has to come from a trusted
-source. SFTP targets
-check the host key strictly, see L<App::Shotgun::Target::SFTP>.
+A file name is relative to C<--source> and to the path of the target: a name
+that is absolute or has a C<..> part is refused before anything is connected,
+and so are control characters (line ends among them) in a file name or in the
+path of a target. A backslash counts as a separator there, and a part of only
+dots and spaces with two or more dots counts as C<..>.
+SFTP targets check the host key strictly, see L<App::Shotgun::Target::SFTP>.
+FTP targets give up on a server that stays silent for 120 seconds, or for as
+long as their C<timeout> key says.
 
 =head1 OPTIONS
 
 =head2 --filelist
 
-Path to a text file listing the files to upload, one per line, relative to
-C<--source>. An alternative to C<--file>.
+Path to a text file listing the files to upload, one per line (LF or CRLF line
+ends), relative to C<--source>. An alternative to C<--file>.
 
 =head2 --file
 
 A file to upload, relative to C<--source>. Can be given several times. An
 alternative to C<--filelist>; if both are given, the C<--file> options win.
+A symlink named here or in the file list is followed wherever it points.
 
 =head2 --target
 
@@ -70,7 +75,10 @@ a C<username> takes its login from F<~/.netrc>.
 
 Example: C<FTP:hostname=ftp.example.com:username=user:password=pass:path=/htdocs>
 
-A colon cannot be part of a value.
+A colon cannot be part of a value. Refused without showing the value: a value
+other than C<password> that contains C<password=> (a mistyped separator), a
+C<hostname> with a space, C<=>, C<;> or a control character, and a C<username>
+or C<password> with a control character.
 
 =head2 --source
 
@@ -80,7 +88,11 @@ working directory.
 =head2 --filerecursive
 
 Take the file list from the C<--source> directory, recursively, instead of
-from C<--filelist> or C<--file>.
+from C<--filelist> or C<--file>. A symlink that stays inside C<--source> is
+followed and uploaded under its own name, also inside a linked directory; a
+symlink loop is left out. A directory link that would be followed more than 1000
+times (cross linked directories) stops the run, as does a symlink that leads out
+of C<--source> or cannot be resolved, before anything is connected.
 
 =head2 --parallel
 

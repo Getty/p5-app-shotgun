@@ -14,9 +14,18 @@ same file at the same time. Missing directories on a target are created as
 needed. The first error stops the run, shuts all targets down and leaves
 `success` false and `error` set.
 
+File names are relative to `source` and to the path of the target: a name that
+is absolute or has a `..` part (a backslash counts as a separator) is refused
+before anything is connected, and so are control characters (line ends among
+them) in names and target paths. With `filerecursive` symlinks inside `source`
+are followed, also inside a linked directory, and loops are left out; a
+directory link followed more than 1000 times stops the run, as does a symlink
+leading out of `source` (or not resolvable).
+
 Two transports exist: `FTP` and `SFTP`. A target without a `username` takes its
 login from `~/.netrc`. SFTP runs with `StrictHostKeyChecking=yes` unless
-`ssh_options` say otherwise.
+`ssh_options` say otherwise. Both give up on a server that stays silent for 120
+seconds; the FTP target has a `timeout` attribute for that.
 
 ## Platforms
 
@@ -83,7 +92,9 @@ shotgun --source /path/to/site --file first_file.txt --file second_file.txt \
 ```
 
 Targets are written `type:key=value:key=value...`; a colon cannot be part of a
-value. Further options: `--source`, `--filerecursive`, `--parallel` and
+value. Refused without showing the value: a value other than `password` that
+contains `password=`, a hostname with a space, `=`, `;` or a control character,
+and a username or password with a control character. Further options: `--source`, `--filerecursive`, `--parallel` and
 `--transferlog` (one line per successful transfer). `shotgun` exits with 0 when
 every file reached every target and with a code above 0 when the run failed;
 the first error is printed. A recursive file list is read in name order.
@@ -96,6 +107,7 @@ the first error is printed. A recursive file list is read in name order.
 | `port` | yes | yes |
 | `username`, `password` | yes | yes |
 | `usetls` | yes | - |
+| `timeout` | yes | - |
 | `ssh_options` | - | yes |
 
 A new transport composes the `App::Shotgun::Target` role.

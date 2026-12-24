@@ -19,7 +19,28 @@ Revision history for App-Shotgun
       target after the other
     - Build the file list from the source directory, including all
       subdirectories, with --filerecursive; the list is in name order, so the
-      upload order is the same on every run
+      upload order is the same on every run. Symlinks inside the source
+      directory are followed, also inside a linked directory, and loops are left
+      out; a directory link followed more than 1000 times stops the run; with
+      --filerecursive a symlink that leads out of the source directory, or
+      cannot be resolved, is refused, while one named with --file or in a
+      --filelist is followed
+    - File names that are absolute or contain '..' are refused before anything
+      is connected, so a file name no longer reaches outside the source directory
+      or the path of a target; a backslash counts as a separator, and a part of
+      dots and spaces with two or more dots as '..'
+    - File names and target paths with control characters are refused before
+      anything is connected, so no name can carry commands to a server
+    - A --filelist with CRLF line ends is read without the carriage return
+    - FTP targets give up on a server that stays silent for 120 seconds (target
+      attribute timeout) instead of waiting forever
+    - The password of a target no longer shows up in the error for a target
+      that cannot be set up, or for targets of the wrong type given from Perl
+    - A target is refused without showing the value when a value other than
+      the password contains 'password=' (a mistyped separator), when its hostname
+      contains a space, '=', ';' or a control character, or when its username or
+      password contains a control character
+    - shotgun no longer offers --files and --logger; use --file or --filelist
     - Log every successful transfer to a file with --transferlog
     - A run without files is refused before anything is connected, and blank
       lines of a file list are no longer taken for files

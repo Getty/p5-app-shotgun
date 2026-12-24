@@ -18,7 +18,10 @@ for my $type ( 'Nope', 'FTP; $main::PWNED = 1', 'FTP::../Evil', '' ) {
 	);
 
 	eval { $shotgun->_init };
-	like( $@, qr/^Unknown target type: \Q$type\E \(known: FTP, SFTP\)/, "type '$type' is refused with a clear message" );
+	# only the leading word is echoed: the rest of a mistyped target may be the password
+	my ( $shown ) = $type =~ /\A(\w*)/;
+	$shown .= '...' if $shown ne $type;
+	like( $@, qr/^Unknown target type: \Q$shown\E \(known: FTP, SFTP\)/, "type '$type' is refused with a clear message" );
 	ok( ! defined $PWNED, "type '$type' executed nothing" );
 	is( scalar @{ $shotgun->connections }, 0, "type '$type' created no connection" );
 }

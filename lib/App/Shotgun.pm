@@ -9,10 +9,11 @@ use warnings;
 
 use Moose;
 use MooseX::Types::Path::Class;
-use Cwd qw( getcwd );
+use Cwd qw( abs_path getcwd );
 use Path::Class::Dir;
 use Path::Class::File;
 use Log::Dispatch;
+use Scalar::Util qw( blessed );
 use Net::Netrc;
 
 with qw( MooseX::Getopt );
@@ -20,7 +21,23 @@ with qw( MooseX::Getopt );
 # the transports that may be named in a target, checked before anything is loaded
 my @TARGET_TYPES = qw( FTP SFTP );
 
+# how often one directory link is followed before the tree is taken to be cross linked
+my $MAX_LINK_FOLLOWS = 1000;
+
+# targets carry passwords: a failed type check says what is wanted, not what was given
+{
+	use Moose::Util::TypeConstraints;
+
+	subtype 'App::Shotgun::Targets', as 'ArrayRef[HashRef[Str|ArrayRef[Str]]]',
+		message { 'targets is an ArrayRef of HashRefs of strings or ArrayRefs of strings (value not shown)' };
+	subtype 'App::Shotgun::TargetStrings', as 'ArrayRef[Str]',
+		message { 'target is an ArrayRef of strings (value not shown)' };
+
+	no Moose::Util::TypeConstraints;
+}
+
 has logger => (
+	traits  => ['NoGetopt'],
 	is      => 'ro',
 	isa     => 'Log::Dispatch',
 	default => sub {
@@ -42,7 +59,7 @@ has logger => (
 A L<Log::Dispatch> object that everything is logged to, including the errors of a failed run. The targets log through
 this object too.
 
-The default is: a logger printing every message to the screen.
+The default is: a logger printing every message to the screen. Only for Perl, not a command line option.
 
 =cut
 
@@ -79,6 +96,12 @@ has parallel => (
 
 Get the file list from the source directory, recursively ( like C<ls -lR> ).
 
+A symlink to a file or directory inside L</source> is followed and uploaded under the name of the link, also inside
+a linked directory, so every way to a file is uploaded. A link back into a directory that is being walked is left
+out, so a symlink loop ends. A directory link that would be followed more than 1000 times ( cross linked directories )
+ends the run with an error naming it. A symlink that leads out of L</source>, or that cannot be resolved, is refused:
+the run dies naming it, before anything is connected.
+
 The default is: 0 ( disabled )
 
 =cut
@@ -109,7 +132,8 @@ has filelist => (
 
 =attr filelist
 
-Path to a text file containing list of files to upload (one per line). Alternative to L</file>.
+Path to a text file containing list of files to upload (one per line, LF or CRLF line ends). Alternative to
+L</file>.
 
 =cut
 
@@ -127,7 +151,7 @@ ArrayRef of files to upload. Can be specified multiple times on command line. Al
 =cut
 
 has files => (
-	traits  => ['Array'],
+	traits  => ['Array','NoGetopt'],
 	is      => 'ro',
 	isa     => 'ArrayRef[Str]',
 	lazy    => 1, # must be lazy: the default reads $self->source, which is not
@@ -143,7 +167,7 @@ has files => (
 			$ok = 1;
 			open( my $fh, '<', $self->filelist ) or die "Unable to open " . $self->filelist . ": $!";
 			while ( my $file = <$fh> ) {
-				chomp($file);
+				$file =~ s/\r?\n?\z//;
 				next unless $file =~ /\S/;
 				push @files, $file;
 			}
@@ -164,34 +188,172 @@ has files => (
 =attr files
 
 ArrayRef of the files to upload, relative to L</source>. Built from either L</filelist> or L</file> unless given.
-When L</filerecursive> is set, the list is instead built by scanning the L</source> directory recursively.
+When L</filerecursive> is set, the list is instead built by scanning the L</source> directory recursively. Only for
+Perl, not a command line option.
 
+A name that is absolute, has a C<..> part or contains a control character is refused: the run dies naming it, before
+anything is connected. A backslash counts as a separator, and a part of only dots and spaces with two or more dots
+counts as C<..>.
 =cut
 
 sub _recursive_filelist {
 	my $self = shift;
 
-	my $source = Path::Class::Dir->new( $self->source );
+	my $root = abs_path( $self->source );
+	die "Unable to resolve the source directory '" . $self->source . "'\n" if ! defined $root;
 
 	# We walk the source directory and produce paths relative to the source,
 	# matching the relative file list from filelist/file.
 	my @files;
-	_walkdir( dir => $source, rel => undef, files => \@files );
+	$self->_walkdir(
+		dir     => $root,
+		rel     => undef,
+		files   => \@files,
+		root    => $root,
+		walking => { $root => 1 },
+		followed => {},
+		entries => {},
+		looped  => {},
+	);
 	return \@files;
 }
 
-sub _walkdir {
-	my %args = @_;
-	my $root = $args{'dir'};
+# the entries of a real directory: their name, whether they are a link and, for
+# directories, where they really are
+sub _read_dir {
+	my ( $self, $dir, $rel, $root ) = @_;
 
-	for ( sort { $a->basename cmp $b->basename } $root->children ) {
-		my $path = $_;
-		my $rel  = defined $args{'rel'} ? $args{'rel'} . "/" . $path->basename : $path->basename;
-		if ( $path->is_dir ) {
-			_walkdir( dir => $path, rel => $rel, files => $args{'files'} );
-		} else {
-			push @{ $args{'files'} }, $rel;
+	( my $inside = $root ) =~ s{/?\z}{/};
+	( my $here = $dir ) =~ s{/?\z}{/};
+
+	my @entries;
+	for my $path ( sort { $a->basename cmp $b->basename } Path::Class::Dir->new( $dir )->children ) {
+		my $name    = $path->basename;
+		my $is_link = -l "$path";
+		my $real;
+
+		if ( $is_link ) {
+			$real = -e "$path" ? abs_path( "$path" ) : undef;
+			my $shown = $self->_visible( defined $rel ? "$rel/$name" : $name );
+			die "Refusing the symlink '$shown': it cannot be resolved\n" if ! defined $real;
+			die "Refusing the symlink '$shown': it leads out of the source directory\n"
+				if $real ne $root && index( $real, $inside ) != 0;
 		}
+
+		if ( ! $path->is_dir ) {
+			$real = undef;
+		} elsif ( ! $is_link ) {
+			$real = $here . $name;
+		}
+
+		push @entries, [ $name, $is_link, $real ];
+	}
+
+	return \@entries;
+}
+
+sub _walkdir {
+	my ( $self, %args ) = @_;
+
+	( my $inside = $args{'root'} ) =~ s{/?\z}{/};
+	( my $here = $args{'dir'} ) =~ s{/?\z}{/};
+
+	# read once, however many ways lead here
+	my $entries = $args{'entries'}{ $args{'dir'} } ||= $self->_read_dir( @args{qw( dir rel root )} );
+
+	for my $entry ( @$entries ) {
+		my ( $name, $is_link, $real ) = @$entry;
+		my $rel = defined $args{'rel'} ? $args{'rel'} . "/" . $name : $name;
+
+		if ( ! defined $real ) {
+			push @{ $args{'files'} }, $rel;
+			next;
+		}
+
+		# the real directories from the source down to here: one of them again is a loop
+		if ( $args{'walking'}{ $real } ) {
+			$self->logger->debug( "Leaving out '" . $self->_visible( $rel ) . "': it links back into a directory being walked" )
+				if ! $args{'looped'}{ $here . $name }++;
+			next;
+		}
+
+		# cross linked directories multiply the ways to them: end with an error,
+		# never with a shortened list
+		if ( $is_link && ++$args{'followed'}{ $here . $name } > $MAX_LINK_FOLLOWS ) {
+			die "Refusing the symlink '" . $self->_visible( $rel ) . "': the directory link '"
+				. $self->_visible( substr( $here . $name, length $inside ) )
+				. "' would be followed more than $MAX_LINK_FOLLOWS times\n";
+		}
+
+		local $args{'walking'}{ $real } = 1;
+		$self->_walkdir( %args, dir => $real, rel => $rel );
+	}
+
+	return;
+}
+
+# control characters, line ends first of all, would end a command sent to a
+# server and start the next one
+sub _has_control_character {
+	my ( $self, $string ) = @_;
+	return $string =~ /[\x00-\x1f\x7f]/;
+}
+
+sub _visible {
+	my ( $self, $string ) = @_;
+	$string =~ s/([\x00-\x1f\x7f])/sprintf( '\\x%02X', ord $1 )/ge;
+	return $string;
+}
+
+# A mistyped separator in a target string leaves the password inside the value of
+# another key, so none of these messages show what was given
+sub _check_targets {
+	my $self = shift;
+
+	my $number = 0;
+	for my $target ( @{ $self->targets } ) {
+		$number++;
+
+		# the type has a check of its own, which shows its leading word only
+		for my $key ( sort grep { $_ ne 'type' } keys %$target ) {
+			die "Refusing a key of target $number: it is not a single word\n" if $key !~ /\A\w*\z/;
+
+			my $value = $target->{$key};
+			for my $string ( map { "$_" } grep { defined } ref $value eq 'ARRAY' ? @$value : $value ) {
+				die "Refusing the $key of target $number: it contains a control character\n"
+					if ( $key eq 'username' || $key eq 'password' ) && $self->_has_control_character( $string );
+				next if $key eq 'password';
+				die "Refusing the $key of target $number: it contains 'password='\n" if $string =~ /password=/i;
+			}
+		}
+
+		die "Refusing the hostname of target $number: it contains a space, '=', ';' or a control character\n"
+			if defined $target->{'hostname'} && $target->{'hostname'} =~ /[\s=;\x00-\x1f\x7f]/;
+
+		next if ! defined $target->{'path'};
+		my $path = "$target->{'path'}";
+		die "Refusing the target path '" . $self->_visible( $path ) . "': it contains a control character\n"
+			if $self->_has_control_character( $path );
+	}
+
+	return;
+}
+
+# every name has to stay below the source directory, and below the path of a target
+sub _check_file_names {
+	my $self = shift;
+
+	for my $name ( @{ $self->files } ) {
+		die "Refusing the file name '" . $self->_visible( $name ) . "': it contains a control character\n"
+			if $self->_has_control_character( $name );
+		if ( length $name ) {
+			my $file = Path::Class::File->new( $name );
+			# A server may take a backslash for a separator and drop spaces and
+			# dots at the end of a segment, so '.. ' and '...' count as '..'
+			next if ! $file->is_absolute && $name !~ m{\A[/\\]}
+				&& ! grep { ! /[^ .]/ && tr/.// >= 2 } split( m{[/\\]}, $name );
+		}
+		die "Refusing the file name '$name': names are relative to the source directory and without '..'\n";
 	}
 
 	return;
@@ -200,7 +362,7 @@ sub _walkdir {
 has targets => (
 	traits => ['NoGetopt'],
 	is      => 'ro',
-	isa     => 'ArrayRef[HashRef[Str|ArrayRef[Str]]]',
+	isa     => 'App::Shotgun::Targets',
 	default => sub {
 		my $self = shift;
 		if ( $self->has_target ) {
@@ -230,12 +392,16 @@ has targets => (
 ArrayRef of target configurations, one HashRef each: the C<type> (C<FTP> or C<SFTP>) and the attributes of that
 transport. Built from L</target> unless given.
 
+A mistyped separator in a target string can put the password into another value, so a target is refused, without
+showing the value, when a value other than C<password> contains C<password=>, when its C<hostname> contains a space,
+C<=>, C<;> or a control character, or when its C<username> or C<password> contains a control character.
+
 =cut
 
 has target => (
 	traits  => ['Array'],
 	is      => 'ro',
-	isa     => 'ArrayRef[Str]',
+	isa     => 'App::Shotgun::TargetStrings',
 	predicate => 'has_target',
 );
 
@@ -359,12 +525,14 @@ sub _init {
 	my $self = shift;
 
 	$self->logger->debug( "Starting SHOTGUN" );
-	
-	# TODO: Checking if there is any [^|/].{1,2}[$|/] in the files
 
 	die "no files given" if ! $self->num_files;
 
+	$self->_check_file_names;
+
 	die "No targets defined" if ! scalar @{ $self->targets };
+
+	$self->_check_targets;
 
 	# construct all of our connection targets
 	foreach my $t ( @{ $self->targets } ) {
@@ -386,13 +554,32 @@ sub _init {
 
 		my $type = delete $t->{'type'};
 		if ( ! grep { $_ eq $type } @TARGET_TYPES ) {
-			die "Unknown target type: $type (known: " . join( ', ', @TARGET_TYPES ) . ")";
+			# with a mistyped separator the type holds the whole target, password
+			# and all: only its leading word is shown
+			my ( $shown ) = $type =~ /\A(\w*)/;
+			$shown .= '...' if $shown ne $type;
+			die "Unknown target type: $shown (known: " . join( ', ', @TARGET_TYPES ) . ")";
 		}
 		my $class = "App::Shotgun::Target::$type";
 		( my $file = "$class.pm" ) =~ s{::}{/}g;
 		require $file;
-		$self->new_connection( $class->new( %$t, shotgun => $self ) );
+		my $connection = eval { $class->new( %$t, shotgun => $self ) };
+		die $self->_target_error( $type, $t->{'password'}, $@ ) if ! $connection;
+		$self->new_connection( $connection );
 	}
+}
+
+# the errors of a constructor list its arguments, the password among them: only
+# the message is passed on
+sub _target_error {
+	my ( $self, $type, $password, $error ) = @_;
+
+	my $message = blessed( $error ) && $error->can('message') ? $error->message : ( split( /\n/, $error ) )[0];
+	for my $secret ( ref $password eq 'ARRAY' ? @$password : $password ) {
+		$message =~ s/\Q$secret\E/***/g if defined $secret && length $secret;
+	}
+
+	return "Unable to set up the $type target: $message\n";
 }
 
 sub _netrc_credentials {
@@ -607,8 +794,12 @@ A failed run stops at the first error, shuts all targets down and leaves L</succ
 Please look at the appropriate C<App::Shotgun::Target::*> classes for their attributes and how to use them.
 
 The targets are L<App::Shotgun::Target::FTP> and L<App::Shotgun::Target::SFTP>. A target without a C<username> takes its
-login from F<~/.netrc>. The files in the list are resolved relative to L</source> but not limited to it ( C<..> and absolute paths leave it ),
-so the list has to come from a trusted source.
+login from F<~/.netrc>.
+
+A name in the file list is relative to L</source> and to the path of the target: a name that is absolute or has a
+C<..> part is refused before anything is connected ( for the details see L</files> ). So are control characters ( line ends among them ) in a file name
+or in the path of a target. A symlink named in L</file> or L</filelist> is followed wherever
+it points; for L</filerecursive> see there.
 
 The command line front end is L<shotgun>.
 

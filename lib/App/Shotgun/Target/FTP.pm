@@ -73,6 +73,30 @@ has password => (
 	required => 1,
 );
 
+=attr timeout
+
+Seconds the server may stay silent while an answer or the flush of a block of data is awaited: connecting, the login,
+changing and creating directories and the upload. After that the run ends with an error. A server that does not answer
+the goodbye is dropped after the same time.
+
+The default is: 120
+
+=cut
+
+has timeout => (
+	isa => 'Int',
+	is => 'ro',
+	default => 120,
+);
+
+# set once the sync loop asked for the disconnect
+has _closing => (
+	isa => 'Bool',
+	is => 'rw',
+	default => 0,
+	init_arg => undef,
+);
+
 # the file we are currently transferring
 has _filefh => (
 	isa => 'Ref',
@@ -86,14 +110,37 @@ sub ftp {
 
 	$poe_kernel->post( $self->name, @args );
 
+	# every command waits for the server; once the component is gone there is nothing to wait for
+	$poe_kernel->delay( 'ftp_timeout' => $self->timeout ) if $poe_kernel->alias_resolve( $self->name );
+
 	return;
 }
+
+# the server answered and nothing further is asked of it for now
+sub _answered {
+	$poe_kernel->delay( 'ftp_timeout' );
+	return;
+}
+
+event ftp_timeout => sub {
+	my $self = shift;
+
+	if ( $self->_closing ) {
+		# a second quit, while the first is unanswered, drops the connection
+		$self->ftp( 'quit' );
+	} else {
+		$self->error( "[" . $self->name . "] timed out: no answer from the server for " . $self->timeout . " seconds" );
+	}
+
+	return;
+};
 
 # the master told us to shutdown
 event shutdown => sub {
 	my $self = shift;
 
 	# disconnect from the ftpd
+	$self->_closing( 1 );
 	$self->ftp( 'quit' );
 
 	return;
@@ -109,15 +156,25 @@ sub START {
 		remote_port => $self->port,
 		username => $self->username,
 		password => $self->password,
+		timeout => $self->timeout,
 		( $self->usetls ? ( tls_cmd => 1, tls_data => 1 ) : () ),
 	);
 
 	# now we just wait for the connection to succeed/fail
+	$poe_kernel->delay( 'ftp_timeout' => $self->timeout );
 	return;
 }
 
 event _parent => sub { return };
-event _child => sub { return };
+
+sub CHILD {
+	my( $self, $reason ) = @_[ OBJECT, ARG0 ];
+
+	# the FTP component has ended, nothing is left to wait for
+	$self->_answered if $reason eq 'lose';
+
+	return;
+}
 
 # actually transfer $file from the local dir to the remote
 event transfer => sub {
@@ -180,6 +237,7 @@ event authenticated => sub {
 		$self->ftp( 'cd', $self->path->stringify );
 	} else {
 		# we are now ready to transfer files
+		$self->_answered;
 		$self->ready( $self );
 	}
 
@@ -192,6 +250,7 @@ event cd => sub {
 	if ( $self->state eq 'init' ) {
 		# we are now ready to transfer files
 		$self->add_known_dir( $self->path->stringify );
+		$self->_answered;
 		$self->ready( $self );
 	} elsif ( $self->state eq 'testdir' ) {
 		# we tried to cd to the full path, and it worked!
@@ -343,6 +402,7 @@ event put => sub {
 	my( $self, $code, $reply, $path ) = @_;
 
 	# we're finally done with this transfer!
+	$self->_answered;
 	$self->xferdone( $self );
 
 	return;
@@ -354,7 +414,7 @@ __PACKAGE__->meta->make_immutable;
 
 =pod
 
-=for Pod::Coverage ftp process_put send_chunk START
+=for Pod::Coverage ftp process_put send_chunk START CHILD
 
 =head1 SYNOPSIS
 
@@ -368,7 +428,8 @@ __PACKAGE__->meta->make_immutable;
 =head1 DESCRIPTION
 
 Implements the FTP target on top of L<POE::Component::Client::SimpleFTP>. Missing directories are created one level at a
-time, a directory known to exist is not asked for again. A file that cannot be read completely is an error.
+time, a directory known to exist is not asked for again. A file that cannot be read completely is an error, and so is a
+server that stays silent for longer than L</timeout>.
 
 The login comes from the target, or from F<~/.netrc> when it has no C<username>. The password is never logged.
 

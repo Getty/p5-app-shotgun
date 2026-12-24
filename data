@@ -1,0 +1,25 @@
+---
+class: standard
+completed: 2026-12-24T07:10:12Z
+created: 2026-12-15T01:28:20Z
+id: 20
+priority: low
+started: 2026-12-24T06:02:12Z
+status: done
+tags:
+- hardening
+title: Keep transfers inside the source directory and harden the file list
+updated: 2026-12-24T07:10:12Z
+---
+
+Found in the release pass for 0.100, not built there. File names with .. or an absolute path leave the source directory (FTP and SFTP targets resolve them with absolute($source)); --filerecursive follows symlinked directories, so a loop never ends; CRLF lines in a --filelist keep the carriage return; the FTP target has no timeout while SFTP has 120 s; --files and --logger show up as CLI options although --logger cannot be used there. Decide per point: enforce or document, then build with a red test each.
+
+Built, uncommitted on main: names with '..'/absolute refused, symlinks checked, CRLF, FTP timeout, --files/--logger off the CLI, password redacted. prove 151 PASS, smoke 5.40 PASS. Open: CR/LF in file names reaches the FTP command.
+
+Added: control characters in file names and target paths refused (shown as \xNN); failed targets/target type check no longer lists the value. prove 185 PASS, smoke 5.40 PASS. Uncommitted.
+
+Review points built; prove 227 PASS. t/14 needs JSON::MaybeXS from k22 cpanfile (smoke PASS in the test log with that line added temporarily). Decide: directory links are not followed inside a linked directory (current/assets case).
+
+Directory links followed everywhere again, >100 follows of one link ends the run; bad hostname / password= in path refused without value. prove 260 PASS; smoke to be run after k22 is in.
+
+password= refused in every value but password, control characters in username/password refused; link limit 1000, directories read once (9 cross-linked abort in 3.5s). prove 304 PASS; smoke after k22.

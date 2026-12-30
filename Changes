@@ -1,6 +1,6 @@
 Revision history for App-Shotgun
 
-{{$NEXT}}
+0.100     2026-12-30 06:15:20Z
     - Requires Moose 2.0604, MooseX::POE::SweetArgs 0.215 and Log::Dispatch 2.36;
       with older ones shotgun or its targets fail to load, or errors are not
       reported
